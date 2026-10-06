@@ -6,7 +6,7 @@ import sqlite3
 import time
 from datetime import datetime
 from typing import Optional
-
+from knowledge import router as knowledge_router
 import jwt
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
@@ -30,6 +30,7 @@ KNOWN = {
 }
 
 app = FastAPI(title="Medicine Reminder API")
+app.include_router(knowledge_router)
 oauth = OAuth2PasswordBearer(tokenUrl="login")
 
 
