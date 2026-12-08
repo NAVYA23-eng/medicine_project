@@ -169,9 +169,13 @@ def register(body: Register):
 
 @app.post("/login")
 def login(form: OAuth2PasswordRequestForm = Depends()):
-    rows = run("SELECT * FROM users WHERE username=?",
-               (form.username.strip().lower(),), fetch=True)
-    if not rows or not check_pw(form.password, rows[0]["password_hash"]):
+    name = form.username.strip().lower()
+    rows = run("SELECT * FROM users WHERE username=?", (name,), fetch=True)
+    if not rows:
+        print(f"LOGIN FAILED: no user named '{name}'")
+        raise HTTPException(401, "Wrong username or password")
+    if not check_pw(form.password, rows[0]["password_hash"]):
+        print(f"LOGIN FAILED: wrong password for '{name}' (typed password length: {len(form.password)})")
         raise HTTPException(401, "Wrong username or password")
     return {"access_token": make_token(rows[0]), "token_type": "bearer",
             "role": rows[0]["role"]}

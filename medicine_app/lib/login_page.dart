@@ -12,22 +12,30 @@ class _LoginPageState extends State<LoginPage> {
   final server = TextEditingController(text: Api.baseUrl);
   final user = TextEditingController();
   final pass = TextEditingController();
+  final confirm = TextEditingController();
   String role = 'patient';
+  bool registering = false;
+  bool hidePass = true;
   bool busy = false;
   String? error;
 
-  Future<void> submit(bool register) async {
-    if (user.text.trim().isEmpty || pass.text.isEmpty) {
+  Future<void> submit() async {
+    final u = user.text.trim().toLowerCase();
+    if (u.isEmpty || pass.text.isEmpty) {
       setState(() => error = 'need_fields'.tr());
+      return;
+    }
+    if (registering && pass.text != confirm.text) {
+      setState(() => error = 'password_mismatch'.tr());
       return;
     }
     setState(() {
       busy = true;
       error = null;
     });
-    final err = register
-        ? await Api.register(server.text, user.text, pass.text, role)
-        : await Api.login(server.text, user.text, pass.text);
+    final err = registering
+        ? await Api.register(server.text, u, pass.text, role)
+        : await Api.login(server.text, u, pass.text);
     if (!mounted) return;
     if (err == null) {
       Navigator.pop(context, true);
@@ -54,27 +62,53 @@ class _LoginPageState extends State<LoginPage> {
             TextField(
               controller: user,
               autocorrect: false,
+              enableSuggestions: false,
+              textCapitalization: TextCapitalization.none,
               decoration: InputDecoration(labelText: 'username'.tr()),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: pass,
-              obscureText: true,
-              decoration: InputDecoration(labelText: 'password'.tr()),
+              obscureText: hidePass,
+              autocorrect: false,
+              enableSuggestions: false,
+              textCapitalization: TextCapitalization.none,
+              keyboardType: TextInputType.visiblePassword,
+              decoration: InputDecoration(
+                labelText: 'password'.tr(),
+                suffixIcon: IconButton(
+                  icon: Icon(
+                      hidePass ? Icons.visibility : Icons.visibility_off),
+                  onPressed: () => setState(() => hidePass = !hidePass),
+                ),
+              ),
             ),
-            const SizedBox(height: 16),
-            Text('role'.tr()),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: ['patient', 'caregiver', 'doctor']
-                  .map((r) => ChoiceChip(
-                        label: Text(r.tr()),
-                        selected: role == r,
-                        onSelected: (_) => setState(() => role = r),
-                      ))
-                  .toList(),
-            ),
+            if (registering) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: confirm,
+                obscureText: hidePass,
+                autocorrect: false,
+                enableSuggestions: false,
+                textCapitalization: TextCapitalization.none,
+                keyboardType: TextInputType.visiblePassword,
+                decoration:
+                    InputDecoration(labelText: 'confirm_password'.tr()),
+              ),
+              const SizedBox(height: 16),
+              Text('role'.tr()),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: ['patient', 'caregiver', 'doctor']
+                    .map((r) => ChoiceChip(
+                          label: Text(r.tr()),
+                          selected: role == r,
+                          onSelected: (_) => setState(() => role = r),
+                        ))
+                    .toList(),
+              ),
+            ],
             const SizedBox(height: 16),
             if (error != null)
               Padding(
@@ -84,18 +118,23 @@ class _LoginPageState extends State<LoginPage> {
                         TextStyle(color: Theme.of(context).colorScheme.error)),
               ),
             FilledButton(
-              onPressed: busy ? null : () => submit(false),
+              onPressed: busy ? null : submit,
               child: busy
                   ? const SizedBox(
                       height: 18,
                       width: 18,
                       child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text('login'.tr()),
+                  : Text(registering ? 'register'.tr() : 'login'.tr()),
             ),
             const SizedBox(height: 8),
             OutlinedButton(
-              onPressed: busy ? null : () => submit(true),
-              child: Text('register'.tr()),
+              onPressed: busy
+                  ? null
+                  : () => setState(() {
+                        registering = !registering;
+                        error = null;
+                      }),
+              child: Text(registering ? 'have_account'.tr() : 'new_here'.tr()),
             ),
             TextButton(
               onPressed: busy ? null : () => Navigator.pop(context, false),
